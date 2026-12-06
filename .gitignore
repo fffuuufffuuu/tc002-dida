@@ -1,0 +1,17 @@
+/.tools/
+/vendor/
+/device/SixPages/
+/device/TF-debug/
+/device/wifi-debug/
+/TC002-interaction-spec-v*.html
+/TC002-interaction-spec-v*.md
+
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.env
+.env.*
+*.db
+*.sqlite*
+*.log

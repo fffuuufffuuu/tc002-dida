@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TC002 · 点阵交互台</title><link rel="stylesheet" href="prototype.css"></head>
+<body><main><header><strong><i></i> Ulanzi <b>/</b> TC002</strong><span>本地交互原型</span></header>
+<section class="console"><div class="heading"><h1 id="title">日期时间与天气</h1><span id="position">01 / 06</span></div>
+<div class="bezel"><div class="matrix"><canvas id="display" width="52" height="16" role="img" aria-label="点阵屏"></canvas></div><div class="engrave"><b>TC002</b><span>52 × 16</span></div></div>
+<div class="device-controls">
+  <div class="dial" role="group" aria-label="旋钮">
+    <button id="minus" type="button" aria-label="旋钮左转" title="左旋">⟲</button>
+    <button id="press" type="button">按旋钮</button>
+    <button id="plus" type="button" aria-label="旋钮右转" title="右旋">⟳</button>
+  </div>
+  <div class="hardware-keys" role="group" aria-label="实体按键">
+    <button id="prev" type="button" aria-label="左键，上一页" title="左键">←</button>
+    <button id="middle" type="button" title="停止倒计时响铃">中键</button>
+    <button id="next" type="button" aria-label="右键，下一页" title="右键">→</button>
+  </div>
+</div>
+<p id="hint"></p><p class="keys">← → 翻页　·　↓ ↑ 转动　·　空格按住 / 松开</p></section>
+<section class="lab"><h2>模拟面板</h2><div class="options"><label>Codex 状态快照<select id="bridge"><option value="offline">桥接离线</option><option value="mixed">任务执行＋等待人工</option><option value="busy">任务执行中</option><option value="idle">刚结束</option><option value="idle-dim">空闲已满 15 分钟</option><option value="stale">心跳过期</option><option value="initial">等待完整快照</option><option value="empty">无受监控会话</option></select></label>
+<label>天气数据<select id="weather"><option>晴 · 24°C（示例）</option><option>缓存 · 18°C（已过期）</option><option>无数据</option></select></label>
+<label>滴答清单模拟接口<select id="queue"><option>离线排队</option><option>在线 · 模拟成功回执</option></select></label></div>
+<div class="row"><span id="records"></span><div><button data-jump="1">＋1 秒</button> <button data-jump="60">＋1 分钟</button> <button data-jump="1500">＋25 分钟</button></div></div><small id="storage" role="status"></small></section>
+<section class="lab" id="gallery-controls" aria-labelledby="gallery-heading">
+  <h2 id="gallery-heading">像素画廊</h2>
+  <div class="image-import">
+    <label for="gallery-image">导入图片 <input id="gallery-image" type="file" accept="image/*"></label>
+    <div id="image-editor" class="image-editor" hidden>
+      <fieldset class="image-framing">
+        <legend>构图</legend>
+        <label><input type="radio" name="image-fit" value="contain" id="image-contain" checked> 整图等比</label>
+        <label><input type="radio" name="image-fit" value="crop" id="image-crop"> 截取局部</label>
+      </fieldset>
+      <div id="crop-controls" class="crop-controls" hidden>
+        <canvas id="crop-source" role="img" aria-label="原图和裁切框"></canvas>
+        <div class="crop-adjustments">
+          <small>在原图上拖动裁切框，或用滑块调整。</small>
+          <label for="crop-x">左右位置 <input id="crop-x" type="range" min="0" max="1000" value="500"></label>
+          <label for="crop-y">上下位置 <input id="crop-y" type="range" min="0" max="1000" value="500"></label>
+          <label for="crop-zoom">放大 <input id="crop-zoom" type="range" min="100" max="300" step="5" value="100"></label>
+        </div>
+      </div>
+      <div class="image-export">
+        <canvas id="image-preview" width="46" height="16" role="img" aria-label="46×16 像素画预览"></canvas>
+        <label for="artwork-name">作品名称 <input id="artwork-name" type="text" maxlength="48"></label>
+        <button id="image-save" type="button">保存到画廊</button>
+      </div>
+    </div>
+    <small id="image-feedback" role="status"></small>
+  </div>
+  <div id="artwork-options" class="artwork-grid"></div>
+  <small id="artwork-feedback" role="status"></small>
+  <div class="row">
+    <div class="gallery-status"><div id="gallery-on-device"></div><small id="gallery-message" role="status"></small></div>
+    <button id="gallery-upload" type="button" disabled hidden>上传所选</button>
+    <a class="upload-link" id="gallery-connect" href="http://127.0.0.1:18742/#gallery-controls">打开真机上传页面</a>
+  </div>
+</section>
+</main><script src="core.js"></script><script src="display.js"></script><script src="app.js"></script><script src="image-import.js"></script><script src="gallery-examples.js"></script><script src="gallery.js"></script></body></html>
