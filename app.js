@@ -11,6 +11,7 @@
   } catch { warn(); }
   let advance = 0;
   let galleryLoaded = false;
+  const simulatedBattery = 75;
   const origin = Date.now() - performance.now();
   const clock = () => origin + performance.now() + advance;
   const device = new TC002.Device({
@@ -100,7 +101,7 @@
       month: date.getMonth() + 1, day: date.getDate(),
       hour: date.getHours(), minute: date.getMinutes()
     };
-    Screen.render(el('display'),device,now,displayTime,el('weather').selectedIndex,light,s==='idle-dim');
+    Screen.render(el('display'),device,now,displayTime,el('weather').selectedIndex,light,s==='idle-dim',simulatedBattery);
     const p = device.pomo, t = device.timer, g = device.gallery;
     el('title').textContent = names[device.page];
     el('position').textContent = '0'+(device.page+1)+' / 0'+names.length;
@@ -113,8 +114,9 @@
     const th = {set:'设置'+['小时','分钟','秒'][t.selected]+' · 转动调整，短按换字段，长按开始',run:'倒计时中 · 短按暂停，长按结束',paused:'已暂停 · 短按继续，长按结束',done:'时间到 · 转动调整，长按按原时长重跑'};
     el('hint').textContent = ['本地日期与时间 · 天气使用模拟数据',pomoHint,
       th[t.state],device.watch.running ? '走时中 · 短按暂停' : '短按开始或继续 · 暂停后长按归零',
-      (g.auto ? '自动轮播 · 每 8 秒换图' : '手动选图')+' · 转动换图，短按切换模式',
-      selected+' '+settings[settings.selected]+'/10 · '+(settings.editing ? '转动调节，短按退出' : '转动选择，短按进入调节')][device.page];
+      (g.auto ? '自动轮播 · 每 8 秒换图，短按固定' : '单张播放 · 短按恢复轮播')+' · 转动换图',
+      selected+' '+settings[settings.selected]+'/10 · '+(settings.editing ? '转动调节，短按退出' : '转动选择，短按进入调节')+
+        ' · 模拟电量 '+simulatedBattery+'%'][device.page];
     const synced = records.filter(r=>r.synced).length;
     el('records').textContent = '专注完成 '+records.length+'　待传 '+(records.length-synced)+'　模拟已同步 '+synced;
   }

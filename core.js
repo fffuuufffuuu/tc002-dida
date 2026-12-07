@@ -62,7 +62,7 @@ const TC002 = (() => {
       this.timer = {state: 'set', fields: [0, 0, 0], selected: 0};
       this.watch = {running: false, elapsed: 0};
       this.gallery = {ids: artworkIds.slice(), custom: new Map(customArtwork.map(item => [item.id, item])),
-        index: 0, auto: false, since: clock(), noticeUntil: 0};
+        index: 0, auto: true, since: clock(), noticeUntil: 0};
       this.settings = {selected: 'volume', editing: false, volume: 5, brightness: 10};
     }
     get artCount() { return this.gallery.ids.length; }

@@ -133,7 +133,8 @@ function deviceFrame(now) {
     month: date.getUTCMonth() + 1, day: date.getUTCDate(),
     hour: date.getUTCHours(), minute: date.getUTCMinutes()
   };
-  Screen.render(matrix,device,now,displayTime,currentWeather(now),light,packet.lampDim === true);
+  const battery = device.page === 5 ? readBattery() : null;
+  Screen.render(matrix,device,now,displayTime,currentWeather(now),light,packet.lampDim === true,battery);
   if (device.settings.brightness!==10) {
     const scale=0.2+0.08*device.settings.brightness;
     for (let i=0;i<rgb.length;i++) rgb[i]=Math.round(rgb[i]*scale);

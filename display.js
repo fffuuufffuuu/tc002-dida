@@ -61,7 +61,7 @@ const Screen = (() => {
     const mins = Math.floor(seconds / 60);
     return (hours ? pad(Math.floor(mins / 60)) + ':' + pad(mins % 60) : pad(mins)) + ':' + pad(seconds % 60);
   }
-  function render(canvas, d, now, date, weather, lamp, lampDim = false) {
+  function render(canvas, d, now, date, weather, lamp, lampDim = false, battery = null) {
     const c = canvas.getContext('2d');
     const rect = painter(c);
     const sprite = (x,y,rows,color) => drawSprite(rect,x,y,rows,color);
@@ -164,11 +164,12 @@ const Screen = (() => {
       readout += g.auto ? ' · 自动轮播' : ' · 单张播放';
     } else {
       const s = d.settings, volume = s.selected === 'volume';
+      const unselected = '#8e7541';
       if (s.editing) c.translate(0,-1);
       sprite(2,3,['....###....','.##.###.##.','.#########.','..##...##..','###.....###','###.....###','###.....###','..##...##..','.#########.','.##.###.##.','....###....'],blue);
-      sprite(18,3,['....#....','...##..#.','.####...#','#####.#.#','#####.#.#','.####...#','...##..#.','....#....'],volume ? ink : '#879889');
-      sprite(33,3,['....#....','.#.....#.','...###...','..#####..','#.#####.#','..#####..','...###...','.#.....#.','....#....'],volume ? '#879889' : ink);
-      rect(volume ? 19 : 34,13,7,1,s.editing ? amber : ink);
+      sprite(18,3,['....#....','...##..#.','.####...#','#####.#.#','#####.#.#','.####...#','...##..#.','....#....'],volume ? amber : unselected);
+      sprite(33,3,['....#....','.#.....#.','...###...','..#####..','#.#####.#','..#####..','...###...','.#.....#.','....#....'],volume ? unselected : amber);
+      rect(volume ? 19 : 34,13,7,1,amber);
       if (s.editing) {
         rect(17,15,25,1,'#455248');
         rect(17,15,Math.round(s[s.selected]*2.5),1,amber);
@@ -176,6 +177,24 @@ const Screen = (() => {
       readout = (volume ? '音量' : '亮度')+' '+s[s.selected]+'/10 '+(s.editing ? '调节中' : '已聚焦');
     }
     c.restore();
+    if (d.page === 5) {
+      const outline = '#82949d';
+      rect(48,1,3,2,outline);
+      rect(47,3,5,1,outline);
+      rect(47,4,1,10,outline);
+      rect(51,4,1,10,outline);
+      rect(47,14,5,1,outline);
+      const available = Number.isInteger(battery) && battery >= 0 && battery <= 100;
+      if (available) {
+        const rows = Math.ceil(battery/10);
+        const color = battery < 20 ? '#ff5953' : battery < 50 ? '#ffd65d' : '#85ec8f';
+        if (rows) rect(48,14-rows,3,rows,color);
+      } else {
+        rect(48,8,3,1,outline);
+      }
+      canvas.setAttribute('aria-label', readout + (available ? ` · 电量 ${battery}%` : ' · 电量未知'));
+      return;
+    }
     const lampColors = ['#ff5953', '#ffd65d', lampDim ? '#5da564' : '#85ec8f'];
     if (lamp === 'red') {
       const phase = (now % 2400) / 2400;

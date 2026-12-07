@@ -144,13 +144,15 @@ test('黄优先于红，只有可信就绪快照亮绿', () => {
   for (const change of [{connected:false},{snapshot:false},{fresh:false},{tasks:[]},{tasks:['unknown']}])
     assert.equal(lamp({...valid,...change}),'off');
 });
-test('手动固定素材，自动模式手动换图和重新进页均重计八秒', () => {
+test('画廊默认轮播，短按固定或恢复，换图和重新进页均重计八秒', () => {
   const {d,advance} = setup(4);
-  advance(10000); assert.equal(d.gallery.index,0);
-  d.input(-1); assert.equal(d.gallery.index,2); d.input('short'); advance(7000);
-  d.input(1); advance(7999); assert.equal(d.gallery.index,0);
-  d.navigate(1); advance(9000); d.navigate(-1); advance(7999); assert.equal(d.gallery.index,0);
-  advance(1); assert.equal(d.gallery.index,1); d.input('short'); advance(8000); assert.equal(d.gallery.index,1);
-  const empty = setup(4,{artCount:0}); empty.d.input(-1); empty.d.input('short'); empty.advance(9000);
+  advance(7999); assert.equal(d.gallery.index,0);
+  advance(1); assert.equal(d.gallery.index,1);
+  d.input('short'); advance(16000); assert.equal(d.gallery.index,1);
+  d.input('short'); advance(7000); assert.equal(d.gallery.index,1);
+  d.input(1); advance(7999); assert.equal(d.gallery.index,2);
+  d.navigate(1); advance(9000); d.navigate(-1); advance(7999); assert.equal(d.gallery.index,2);
+  advance(1); assert.equal(d.gallery.index,0);
+  const empty = setup(4,{artCount:0}); empty.d.input(-1); empty.advance(9000);
   assert.equal(empty.d.gallery.index,0);
 });

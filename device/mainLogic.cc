@@ -14,6 +14,8 @@
 #include <cstring>
 #include <fstream>
 #include <cstdio>
+#include <atomic>
+#include <pthread.h>
 
 namespace {
 class Display : public PageBase {
@@ -38,6 +40,11 @@ const char* const galleryKey = "tc002.gallery.v1";
 struct Key { int code, status; int64_t time; };
 std::deque<Key> inputs;
 std::mutex inputLock;
+std::atomic<int> batteryPercent{-1};
+std::atomic<bool> batteryReadPending{false};
+pthread_t batteryReader;
+bool batteryReaderStarted = false;
+int64_t nextBatteryRead = 0;
 int64_t nowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -64,6 +71,30 @@ JSValue play(JSContext* ctx, JSValueConst, int argc, JSValueConst* args) {
 JSValue stop(JSContext*, JSValueConst, int, JSValueConst*) {
     awtrix::AudioManager::getInstance().stopAudio();
     return JS_UNDEFINED;
+}
+void* queryBattery(void*) {
+    batteryPercent.store(McuManager::getInstance().queryBatteryPower().first);
+    batteryReadPending.store(false);
+    return nullptr;
+}
+void joinBatteryReader() {
+    if (batteryReaderStarted) {
+        pthread_join(batteryReader, nullptr);
+        batteryReaderStarted = false;
+    }
+}
+JSValue readBattery(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+    const auto now = nowMs();
+    if (now >= nextBatteryRead && !batteryReadPending.load()) {
+        joinBatteryReader();
+        nextBatteryRead = now + 5000;
+        // The first MCU read may wait for a serial reply. Keep it off the UI timer.
+        batteryReadPending.store(true);
+        batteryReaderStarted = pthread_create(&batteryReader, nullptr, queryBattery, nullptr) == 0;
+        if (!batteryReaderStarted) batteryReadPending.store(false);
+    }
+    const int percent = batteryPercent.load();
+    return percent >= 0 && percent <= 100 ? JS_NewInt32(ctx, percent) : JS_NULL;
 }
 JSValue snapshot(JSContext* ctx, JSValueConst, int, JSValueConst*) {
     std::ifstream in("/tmp/tc002-bridge.json",std::ios::binary | std::ios::ate);
@@ -135,6 +166,7 @@ static void onUI_init() {
     JS_SetPropertyStr(context,global,"storeGallery",JS_NewCFunction(context,saveGallery,"storeGallery",1));
     JS_SetPropertyStr(context,global,"reportGallery",JS_NewCFunction(context,reportGallery,"reportGallery",1));
     JS_SetPropertyStr(context,global,"readSnapshot",JS_NewCFunction(context,snapshot,"readSnapshot",0));
+    JS_SetPropertyStr(context,global,"readBattery",JS_NewCFunction(context,readBattery,"readBattery",0));
     JS_SetPropertyStr(context,global,"playClip",JS_NewCFunction(context,play,"playClip",2));
     JS_SetPropertyStr(context,global,"stopClip",JS_NewCFunction(context,stop,"stopClip",0));
     JS_SetPropertyStr(context,global,"storeRecords",JS_NewCFunction(context,save,"storeRecords",1));
@@ -171,6 +203,7 @@ static bool onUI_Timer(int) {
 static void onUI_quit() {
     KeyManager::getInstance().removeKeyEventCallback(enqueue);
     KeyManager::getInstance().stop();
+    joinBatteryReader();
     if (context) {
         JS_FreeValue(context,inputFunction); JS_FreeValue(context,frameFunction);
         JS_FreeContext(context); context=nullptr;

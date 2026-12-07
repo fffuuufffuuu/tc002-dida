@@ -11,9 +11,11 @@ const sources = ['../core.js', 'runtime.js', '../display.js'].map(file =>
 
 function simulator(savedGallery = 'null') {
   let snapshot = '';
+  let battery = null, batteryReads = 0;
   let persisted = savedGallery, reported, canSave = true, writes = 0;
   const context = createContext({
     savedRecords: '[]', savedGallery, tomatoPixels: [], readSnapshot: () => snapshot,
+    readBattery() { batteryReads++; return battery; },
     storeRecords() {}, playClip() {}, stopClip() {},
     storeGallery(json) {
       if (!canSave) return false;
@@ -37,6 +39,8 @@ function simulator(savedGallery = 'null') {
     get savedGallery() { return persisted; },
     get reportedGallery() { return reported; },
     get galleryWrites() { return writes; },
+    get batteryReads() { return batteryReads; },
+    set battery(value) { battery = value; },
     set canSaveGallery(value) { canSave = value; },
   };
 }
@@ -44,6 +48,68 @@ function simulator(savedGallery = 'null') {
 const twoHours = 2 * 60 * 60 * 1000;
 const black = pixels => pixels.every(channel => channel === 0);
 const pixel = (frame, x, y) => Array.from(frame.subarray((52*y+x)*3, (52*y+x)*3+3));
+
+test('settings highlights either option in yellow while keeping the battery green', () => {
+  const d = simulator();
+  d.battery = 75;
+  d.input(0x6c,1,0);
+  const volume = d.frame(0);
+  assert.deepEqual(pixel(volume,22,3),[255,203,98]);
+  assert.deepEqual(pixel(volume,19,13),[255,203,98]);
+  assert.deepEqual(pixel(volume,37,3),[142,117,65]);
+  assert.deepEqual(pixel(volume,49,13),[133,236,143]);
+  d.input(0,1,100);
+  const brightness = d.frame(100);
+  assert.deepEqual(pixel(brightness,37,3),[255,203,98]);
+  assert.deepEqual(pixel(brightness,34,13),[255,203,98]);
+  assert.deepEqual(pixel(brightness,22,3),[142,117,65]);
+});
+
+test('settings replaces the Codex light with a vertical battery that fills from the bottom', () => {
+  const d = simulator();
+  const epoch = 1796540400;
+  d.battery = 60;
+  d.frame(0, {time: epoch, lamp: 'red'});
+  assert.deepEqual(pixel(d.frame(1200, {time: epoch+1, lamp: 'red'}),49,2),[255,89,83]);
+  assert.equal(d.batteryReads,0);
+  d.input(0x6c,1,1210);
+  const frame = d.frame(1210);
+  assert.match(d.read('displayLabel'), /电量 60%$/);
+  assert.deepEqual(pixel(frame,49,1),[130,148,157]);
+  assert.deepEqual(pixel(frame,49,7),[0,0,0]);
+  assert.deepEqual(pixel(frame,49,8),[133,236,143]);
+  assert.deepEqual(pixel(frame,49,13),[133,236,143]);
+  assert.equal(d.batteryReads,1);
+  d.input(0x67,1,1211); d.input(0x67,0,1215);
+  assert.deepEqual(pixel(d.frame(1215),49,1),[130,148,157]);
+  d.input(0x6a,1,1220);
+  d.frame(1220);
+  assert.match(d.read('displayLabel'), /Codex 红灯呼吸$/);
+  assert.equal(d.batteryReads,2);
+});
+
+test('battery reports an unknown reading separately from empty and full', () => {
+  const d = simulator();
+  d.input(0x6c,1,0);
+  assert.deepEqual(pixel(d.frame(0),49,8),[130,148,157]);
+  assert.match(d.read('displayLabel'), /电量未知$/);
+  d.battery = 0;
+  assert.deepEqual(pixel(d.frame(100),49,8),[0,0,0]);
+  assert.match(d.read('displayLabel'), /电量 0%$/);
+  d.battery = 100;
+  assert.deepEqual(pixel(d.frame(200),49,4),[133,236,143]);
+  assert.match(d.read('displayLabel'), /电量 100%$/);
+});
+
+test('battery switches from red at 19% to yellow at 20% and green at 50%', () => {
+  const d = simulator();
+  d.input(0x6c,1,0);
+  for (const [percent, color] of [[1,[255,89,83]],[19,[255,89,83]],[20,[255,214,93]],
+    [49,[255,214,93]],[50,[133,236,143]]]) {
+    d.battery = percent;
+    assert.deepEqual(pixel(d.frame(percent*100),49,13),color,`battery at ${percent}%`);
+  }
+});
 
 test('the display shows growing overtime and dashes when confirming an end', () => {
   const d = simulator();
@@ -154,14 +220,14 @@ test('gallery briefly draws distinct loop and single-image icons on a short knob
 
   d.input(0x67, 1, 200);
   d.input(0x67, 0, 300);
-  assert.equal(d.read('device.gallery.auto'), true);
-  assert.deepEqual(pixel(d.frame(300), 43, 1), [198, 244, 163]);
+  assert.equal(d.read('device.gallery.auto'), false);
+  assert.deepEqual(pixel(d.frame(300), 38, 1), [255, 203, 98]);
   assert.deepEqual(d.frame(1800), original);
 
   d.input(0x67, 1, 1900);
   d.input(0x67, 0, 2000);
-  assert.equal(d.read('device.gallery.auto'), false);
-  assert.deepEqual(pixel(d.frame(2000), 38, 1), [255, 203, 98]);
+  assert.equal(d.read('device.gallery.auto'), true);
+  assert.deepEqual(pixel(d.frame(2000), 43, 1), [198, 244, 163]);
   assert.deepEqual(d.frame(3500), original);
 });
 
