@@ -10,7 +10,12 @@
 
 适配 **Ulanzi U-Clock TC002** 的 FlyThings Z21 平台、52 × 16 RGB 点阵、可旋转并按下的旋钮、三个独立按键和内置喇叭。页面占用左侧 46 列，右侧通常显示 Codex 状态灯，在设置页切换为竖向电池。浏览器模拟器可在无设备时独立使用。 [Ulanzi 官方硬件与开发说明](https://github.com/UlanziTechnology/Ulanzi-U-Clock-TC002/blob/main/README_CN.md)
 
-真机应用在设备上运行。应用启动后，时钟、各计时器、已上传画廊和设置均可脱离电脑操作。Windows 桥接提供天气、Codex 状态、网页上传和滴答清单同步。当前验证的真机方式是 **Wi-Fi ADB 临时调试**，文件放在 `/tmp`，整机重启后需要重新加载。
+真机应用在设备上运行。应用启动后，时钟、各计时器、已上传画廊和设置均可脱离电脑操作。Windows 桥接提供天气、Codex 状态、网页上传和滴答清单同步。
+
+| 真机使用方式 | 重启后 | 适用场景 |
+| --- | --- | --- |
+| [临时写入](#方式一临时写入) | `/tmp` 中的调试版自动清除，设备回到此前的持久版本 | 初次试用、开发调试、验证新功能 |
+| [固化写入](#方式二固化写入) | 设备直接从 `res` 应用分区启动 TC002 Dida | 日常使用，希望关机后仍保留程序 |
 
 ## 六个界面
 
@@ -77,7 +82,7 @@ npm install --prefix .tools/dida @suibiji/dida-cli@0.1.16
 node .tools/dida/node_modules/@suibiji/dida-cli/dist/index.js auth login
 ```
 
-## 构建并临时加载到 TC002
+## 真机构建与安装
 
 硬件构建需要 **Windows、FlyThings IDE 与 Z21 工具链、Python 3.12、FFmpeg**。源码、构建脚本和浏览器模拟器在本仓库中。FlyThings 安装包和 QuickJS 通过官方渠道获取。
 
@@ -93,23 +98,38 @@ tar.exe -xf vendor/quickjs-2024-01-13.tar.xz -C vendor
 python device/build.py
 ```
 
-3. 构建完成后，`device/wifi-debug/` 下包含 `EasyUI.cfg`、设备库和资源。通过 Wi-Fi ADB 将它们加载到 `/tmp` 后再启动调试版。下面的命令用于 TC002，设备地址需替换。
+构建完成后，`device/wifi-debug/` 下包含调试配置、设备库和资源。构建产物可用于以下两种安装方式。
+
+### 方式一：临时写入
+
+在已经开启 Wi-Fi ADB 调试的 TC002 上，将调试包加载到 `/tmp`。先把下方的示例地址换成设备地址。
 
 ```powershell
 $adb = '.tools/FlyThings/sdk/platform-tools/adb/adb.exe'
 $tc = '192.0.2.10:5555'
 & $adb connect $tc
 & $adb -s $tc get-state
+if ($LASTEXITCODE -ne 0) { throw 'TC002 未连接' }
 & $adb -s $tc shell 'mkdir -p /tmp/font /tmp/tr'
+if ($LASTEXITCODE -ne 0) { throw '准备临时目录失败' }
 foreach ($dir in @('lib', 'ui')) {
     & $adb -s $tc push "device/wifi-debug/$dir" /tmp/
     if ($LASTEXITCODE -ne 0) { throw "上传 $dir 失败" }
 }
 & $adb -s $tc push device/wifi-debug/EasyUI.cfg /tmp/EasyUI.cfg
-if ($LASTEXITCODE -eq 0) { & $adb -s $tc shell 'setprop ctl.restart zkswe' }
+if ($LASTEXITCODE -ne 0) { throw '上传调试配置失败' }
+& $adb -s $tc shell 'setprop ctl.restart zkswe'
 ```
 
-Wi-Fi 调试只适用于相应的官方开发模式。设备重启后会清空临时文件。桥接器和 ADB 保持在本机或可信局域网内使用。
+确认屏幕进入六页界面即可使用。整机重启会清除 `/tmp`，设备随后加载此前的持久版本。首次试用时，重启即可回到原厂界面。ADB 和桥接仅在可信局域网内使用。
+
+### 方式二：固化写入
+
+固化把应用安装到设备闪存。已在 `Zkswe_SSD21X_SPINOR` 型号的 TC002 上实测通过 Wi-Fi ADB 安装，并在重启后直接从 `/res` 加载新版。这条路径无需 TF 卡。
+
+安装前接通稳定电源，备份这台设备的原厂 `res` 分区并准备同版本回退镜像。自定义 `update.img` 只写入 `mtd3`（`res`），其内容以设备自己的原厂资源为基础，保留原厂应用、资源和内置恢复镜像。不要用临时调试包直接替换闪存内容。固化、校验和恢复步骤见 [TC002 固化安装与回退](docs/persistent-installation.md)。
+
+固化后，掉电再上电也能启动本应用。天气、Codex 状态和滴答同步仍由 Windows 桥接提供。
 
 ## 源码、测试与授权
 
