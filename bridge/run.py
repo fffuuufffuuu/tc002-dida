@@ -1,4 +1,4 @@
-"""Windows-only bridge for the TC002 temporary app. No network listener."""
+"""Windows bridge for both TC002 installation modes."""
 import concurrent.futures
 import datetime
 import json
@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ADB = ROOT / ".tools/FlyThings/sdk/platform-tools/adb/adb.exe"
 DIDA = ROOT / ".tools/dida/node_modules/@suibiji/dida-cli/dist/index.js"
 WEATHER = "https://api.open-meteo.com/v1/forecast?latitude=31.23&longitude=121.47&current=temperature_2m,weather_code&timeformat=unixtime"
+CLOCK_TOLERANCE_SECONDS = 3
+CLOCK_CHECK_INTERVAL_SECONDS = 60
+CLOCK_RETRY_INTERVAL_SECONDS = 10
 
 
 def adb_target():
@@ -41,8 +44,21 @@ def command(args, timeout=10):
     return proc.stdout.decode("utf-8", errors="replace").strip()
 
 
-def adb(*args):
-    return command([ADB, "-s", TARGET, *args])
+def adb(*args, timeout=10):
+    return command([ADB, "-s", TARGET, *args], timeout)
+
+
+def sync_device_clock():
+    try:
+        device_time = int(adb("shell", "date -u +%s", timeout=3))
+        host_time = time.time()
+        if abs(host_time - device_time) <= CLOCK_TOLERANCE_SECONDS:
+            return True
+        # The device clock stores UTC. Its display applies the UTC+8 offset.
+        updated_time = int(adb("shell", f"date -u -s @{int(host_time)} >/dev/null && date -u +%s", timeout=3))
+        return abs(time.time() - updated_time) <= CLOCK_TOLERANCE_SECONDS
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+        return False
 
 
 def save(name, data):
@@ -141,6 +157,7 @@ def run():
     acks=[]; pending=None
     weather_task=focus_task=None
     next_weather=next_focus=0
+    next_clock_check = 0
     pool=concurrent.futures.ThreadPoolExecutor(max_workers=2)
     with database() as db:
         while True:
@@ -166,6 +183,11 @@ def run():
             try:
                 command([ADB,"connect",TARGET],7)
                 if adb("get-state")!="device": raise RuntimeError("offline")
+                if time.monotonic() >= next_clock_check:
+                    clock_ok = sync_device_clock()
+                    next_clock_check = time.monotonic() + (
+                        CLOCK_CHECK_INTERVAL_SECONDS if clock_ok else CLOCK_RETRY_INTERVAL_SECONDS
+                    )
                 if not focus_task and now>=next_focus:
                     focus_task=pool.submit(sync_focus)
                 hook_time = last_hook_time()
@@ -178,7 +200,7 @@ def run():
                     raise RuntimeError("Snapshot not installed")
                 sent=True
             except (OSError,RuntimeError,subprocess.SubprocessError):
-                pass
+                next_clock_check = 0
             if gallery:
                 reported = None
                 if sent:

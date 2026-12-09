@@ -10,7 +10,7 @@
 
 适配 **Ulanzi U-Clock TC002** 的 FlyThings Z21 平台、52 × 16 RGB 点阵、可旋转并按下的旋钮、三个独立按键和内置喇叭。页面占用左侧 46 列，右侧通常显示 Codex 状态灯，在设置页切换为竖向电池。浏览器模拟器可在无设备时独立使用。 [Ulanzi 官方硬件与开发说明](https://github.com/UlanziTechnology/Ulanzi-U-Clock-TC002/blob/main/README_CN.md)
 
-真机应用在设备上运行。应用启动后，时钟、各计时器、已上传画廊和设置均可脱离电脑操作。Windows 桥接提供天气、Codex 状态、网页上传和滴答清单同步。
+真机应用在设备上运行。初次校时后，时钟可脱离电脑继续走时。计时器、已上传画廊和设置也可脱离电脑操作。Windows 桥接提供校时、天气、Codex 状态、网页上传和滴答清单同步。
 
 | 真机使用方式 | 重启后 | 适用场景 |
 | --- | --- | --- |
@@ -59,6 +59,7 @@
 
 | 功能 | 运行条件与行为 |
 | --- | --- |
+| 自动校时 | 临时版和固化版共用。Windows 桥接通过 Wi-Fi ADB 将电脑时间校准到设备系统钟，首次连上及重连时检查，连接期间约每分钟复查。时间偏差超过 3 秒时才写入。真机以 UTC+8 显示，校时无需 TC002 访问互联网。 |
 | 上海天气 | 由 Windows 桥接请求 Open-Meteo，向设备传送温度、天气码和采样时间。 [Open-Meteo 数据许可](https://open-meteo.com/en/license) |
 | Codex 状态灯 | 红灯呼吸表示执行中，黄灯闪烁提示审批或明确等待用户，绿灯表示已就绪，15 分钟后转暗。无有效心跳或无受监控会话时熄灯。`PermissionRequest` 在自动审核分流前触发，对应工具回执到达后恢复红灯。使用已信任的 Codex Hooks，文档见下方。 |
 | 滴答清单专注记录 | 确认开始休息或结束后，设备把实际专注时长（含超时）写入队列。Windows 通过 DIDA CLI 同步，以会话 ID 去重。网络恢复后可处理待传记录。同步的是专注记录，设备独立进行计时。 |
@@ -73,6 +74,8 @@ python bridge/run.py
 ```
 
 如需给登录时运行的任务长期设置地址，可以把同一个 `IP:端口` 保存到 `.tools/bridge-state/target.txt`，桥接启动时读取。日志状态见 `.tools/bridge-state/status.json`。
+
+TC002 重启后需要重新校时。请保持 Windows 时间准确，桥接重新连上设备后会自动校准。已有的临时版或固化版可直接配合新版桥接使用，无需重新刷写应用。
 
 - **Codex**。按 [Codex Hooks 指南](https://learn.chatgpt.com/docs/hooks)，为 `SessionStart`、`SessionEnd`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`PermissionRequest`、`Stop` 和 `Interrupt` 配置命令 Hook，命令为 `python -B "<项目绝对路径>/bridge/hook.py"`。在 `/hooks` 中检查并信任这些命令。桥接只保留状态、时间及用于关联的标识或摘要，快照不包含提示词或工具参数。
 - **滴答清单（可选）**。在 Windows 安装 Node.js 和 npm，按 [DIDA CLI 说明](https://help.dida365.com/articles/7464976698707017728)登录自己的帐号。项目验证的 CLI 版本是 `0.1.16`。
@@ -129,7 +132,7 @@ if ($LASTEXITCODE -ne 0) { throw '上传调试配置失败' }
 
 安装前接通稳定电源，备份这台设备的原厂 `res` 分区并准备同版本回退镜像。自定义 `update.img` 只写入 `mtd3`（`res`），其内容以设备自己的原厂资源为基础，保留原厂应用、资源和内置恢复镜像。不要用临时调试包直接替换闪存内容。固化、校验和恢复步骤见 [TC002 固化安装与回退](docs/persistent-installation.md)。
 
-固化后，掉电再上电也能启动本应用。天气、Codex 状态和滴答同步仍由 Windows 桥接提供。
+固化后，掉电再上电也能启动本应用。校时、天气、Codex 状态和滴答同步由 Windows 桥接提供。
 
 ## 源码、测试与授权
 

@@ -3,9 +3,36 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 import run
 import hook
+
+
+class ClockSyncTests(unittest.TestCase):
+    def test_boot_clock_is_set_from_windows_in_utc(self):
+        with patch.object(run.time, "time", return_value=1796823420.5), \
+                patch.object(run, "adb", side_effect=["54180", "1796823420"]) as adb:
+            self.assertTrue(run.sync_device_clock())
+        self.assertEqual(adb.call_args_list, [
+            call("shell", "date -u +%s", timeout=3),
+            call("shell", "date -u -s @1796823420 >/dev/null && date -u +%s", timeout=3),
+        ])
+
+    def test_clock_within_tolerance_is_left_alone(self):
+        with patch.object(run.time, "time", return_value=1796823420.5), \
+                patch.object(run, "adb", return_value="1796823419") as adb:
+            self.assertTrue(run.sync_device_clock())
+        adb.assert_called_once_with("shell", "date -u +%s", timeout=3)
+
+    def test_failed_clock_update_is_reported_for_retry(self):
+        with patch.object(run.time, "time", return_value=1796823420.5), \
+                patch.object(run, "adb", side_effect=["54180", "54181"]):
+            self.assertFalse(run.sync_device_clock())
+
+    def test_invalid_clock_read_is_reported_without_setting_date(self):
+        with patch.object(run, "adb", return_value="date: unavailable") as adb:
+            self.assertFalse(run.sync_device_clock())
+        adb.assert_called_once_with("shell", "date -u +%s", timeout=3)
 
 
 class BridgeTests(unittest.TestCase):
