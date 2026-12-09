@@ -1,6 +1,7 @@
 'use strict';
 (() => {
   const el = id => document.getElementById(id);
+  for (const sample of Screen.weatherSamples) el('weather').add(new Option(sample.label));
   const key = 'tc002.v021.completed';
   function warn() { el('storage').textContent = '本地记录存储不可用，本次会话仍可计时。'; }
   let records = [];

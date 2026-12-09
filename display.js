@@ -8,6 +8,35 @@ const Screen = (() => {
     U:'55557',W:'55575',Y:'55222','?':'71202','/':'11244',':':'02020','-':'00700','+':'02720',' ':'00000'
   };
   const ink = '#c6f4a3', amber = '#ffcb62', blue = '#8bcfe6';
+  // Seven pixels leave a blank row above the temperature, even beside OLD.
+  // # is the body of the symbol, + is its contrasting detail.
+  const weatherSymbols = [
+    {name:'晴', codes:[0,1], color:amber, rows:['...#...','.#...#.','..###..','#.###.#','..###..','.#...#.','...#...']},
+    {name:'局部多云', codes:[2], color:blue, accent:amber, rows:['.+++...','+++++..','+++++..','++++##.','.++####','..#####','.......']},
+    {name:'阴', codes:[3], color:'#a7b9ce', rows:['.......','...##..','..####.','.######','#######','.#####.','.......']},
+    {name:'雾', codes:[45,48], color:'#abc4c9', rows:['.......','#####..','.......','.######','.......','#####..','.......']},
+    {name:'毛毛雨', codes:[51,53,55], color:'#69baff', rows:['...##..','..####.','.######','.......','....#..','...#...','.......']},
+    {name:'雨', codes:[61,63,80,81], color:'#69baff', rows:['...##..','..####.','.######','.......','..#..#.','.#..#..','.......']},
+    {name:'大雨', codes:[65,82], color:'#69baff', rows:['...##..','..####.','.######','.......','.#.#.#.','#.#.#..','.......']},
+    {name:'冻雨／冻毛毛雨', codes:[56,57,66,67], color:'#89dcff', accent:'#e7faff', rows:['...#...','..###..','..###..','.#####.','.##+##.','..+++..','...+...']},
+    {name:'雪', codes:[71,73,75,77,85,86], color:'#d6f4ff', rows:['...#...','#.###.#','.#.#.#.','..###..','.#.#.#.','#.###.#','...#...']},
+    {name:'雷暴', codes:[95,97], color:'#ffd354', rows:['...###.','..###..','.###...','..####.','...##..','..##...','.#.....']},
+    {name:'雷暴伴冰雹', codes:[96,99], color:'#ffd354', accent:'#cef1ff', rows:['..###..','.###...','####...','..##.++','.##..++','.#.++..','#..++..']}
+  ];
+  const unknownWeather = {color:blue, rows:['..###..','.#...#.','.....#.','....#..','...#...','.......','...#...']};
+  const weatherByCode = new Map();
+  for (const symbol of weatherSymbols) {
+    for (const code of symbol.codes) weatherByCode.set(code,symbol);
+  }
+  const weatherSamples = [
+    {label:'晴 · 24°C（示例）',temp:24,code:0},
+    {label:'阴 · 18°C（缓存已过期）',temp:18,code:3,old:true},
+    {label:'无数据'},
+    ...weatherSymbols.slice(1).map(symbol => ({
+      label:symbol.name+'（示例）',temp:symbol.codes.includes(71) ? -3 : symbol.codes.includes(66) ? 0 : 18,
+      code:symbol.codes[0]
+    }))
+  ];
   // Two five-pixel rows in a 16-pixel display leave three equal two-pixel gaps.
   const upperY = 2, lowerY = 9;
   const tomato = new Image();
@@ -81,22 +110,18 @@ const Screen = (() => {
       const day = pad(date.month)+'/'+pad(date.day);
       const time = pad(date.hour)+':'+pad(date.minute);
       const sample = typeof weather === 'number';
-      const wx = sample ? [{temp:24,code:0},{temp:18,code:3,old:true},{}][weather] : weather;
+      const wx = sample ? weatherSamples[weather] : weather;
       const available = Number.isFinite(wx?.temp);
       const temp = available ? Math.round(wx.temp)+'C' : '--';
-      const weatherWidth = Math.max(temp.length*4-1,wx?.old ? 18 : 7);
+      const weatherWidth = Math.max(temp.length*4-1,wx?.old ? 20 : 7);
       const dateX = Math.floor((46 - 19 - 6 - weatherWidth)/2);
       const weatherX = dateX + 25;
       text(day,dateX,upperY,blue); text(time,dateX,lowerY);
-      const sun = ['#.#.#','.###.','#####','.###.','#.#.#'];
-      const cloud = ['..##.','.####','#####','.....','.....'];
-      const wet = ['..##.','.####','#####','.....','.#.#.'];
-      const snow = ['..##.','.####','#####','.#.#.','#.#.#'];
-      const fog = ['.....','####.','.....','.####','.....'];
-      const icon = !available ? ['.###.','#...#','...#.','..#..','..#..'] :
-        wx.code <= 1 ? sun : wx.code <= 3 ? cloud : wx.code <= 48 ? fog :
-        ((wx.code >= 71 && wx.code <= 77) || wx.code===85 || wx.code===86) ? snow : wet;
-      sprite(weatherX+(wx?.old ? 13 : Math.floor((weatherWidth-5)/2)),upperY,icon,available && wx.code<=1 ? amber : blue);
+      const icon = (available && weatherByCode.get(wx.code)) || unknownWeather;
+      const iconX = weatherX + (wx?.old ? 13 : Math.floor((weatherWidth-7)/2));
+      icon.rows.forEach((row,y) => [...row].forEach((pixel,x) => {
+        if (pixel !== '.') rect(iconX+x,upperY-1+y,1,1,pixel === '+' ? icon.accent : icon.color);
+      }));
       text(temp,weatherX+Math.floor((weatherWidth-(temp.length*4-1))/2),lowerY,available ? amber : blue);
       if (wx?.old) text('OLD',weatherX,upperY,blue);
       readout = day+' '+time+' · '+(available ? (sample ? '模拟 ' : '')+temp+(wx.old ? ' 过期缓存' : '') : '无天气数据');
@@ -216,5 +241,5 @@ const Screen = (() => {
       off:'熄灯',red:'红灯呼吸',yellow:'黄灯闪烁',green:lampDim ? '暗绿灯（空闲）' : '亮绿灯'
     }[lamp]));
   }
-  return {render,preview};
+  return {render,preview,weatherSamples};
 })();
